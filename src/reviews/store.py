@@ -130,11 +130,13 @@ class ReviewStore:
         if status:
             conditions.append(reviews.c.validation_status == status)
         if q:
-            pattern = f"%{q.lower()}%"
+            # The search is for text, not a pattern: % and _ in it match themselves.
+            escaped = q.lower().replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
+            pattern = f"%{escaped}%"
             conditions.append(
                 or_(
-                    func.lower(reviews.c.filename).like(pattern),
-                    func.lower(reviews.c.invoice_id).like(pattern),
+                    func.lower(reviews.c.filename).like(pattern, escape="\\"),
+                    func.lower(reviews.c.invoice_id).like(pattern, escape="\\"),
                 )
             )
         with self.engine.connect() as conn:

@@ -24,9 +24,9 @@ Outcome rules (column "failed" in outcomes.csv, the model's training label):
 import csv
 import os
 import random
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosemgrep: use-defused-xml (builds XML, never parses it)
 from datetime import date, timedelta
-from xml.dom import minidom
+from xml.dom import minidom  # nosec B408  # nosemgrep: use-defused-xml (pretty-prints XML this module built)
 
 from src.features.extractor import LARGE_AMOUNT
 from src.validation.rules import REVIEW_THRESHOLD
@@ -176,7 +176,8 @@ def _make_invoice(rng: random.Random) -> tuple[str, str, int]:
     probability = failure_probability(case, missing_optional, large_amount, wrapped)
     failed = int(rng.random() < probability)
 
-    xml = minidom.parseString(ET.tostring(root)).toprettyxml(indent="    ")
+    # The input is the tree built just above (never user data); minidom only indents it.
+    xml = minidom.parseString(ET.tostring(root)).toprettyxml(indent="    ")  # nosec B318
     return xml, case, failed
 
 

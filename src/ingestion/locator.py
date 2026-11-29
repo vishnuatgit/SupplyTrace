@@ -11,7 +11,7 @@ Paths are built exactly like XMLLoader's flattened keys: local tag names (the
 namespace removed) joined with dots, e.g. "Invoice.LegalMonetaryTotal.PayableAmount".
 """
 
-import xml.parsers.expat
+import xml.parsers.expat  # nosemgrep: use-defused-xml (every DTD handler below refuses; see index_elements)
 from dataclasses import dataclass, field
 
 
@@ -49,7 +49,7 @@ class XMLIndex:
 
 
 class _DoctypeRefused(Exception):
-    pass
+    """Raised from a parser handler to stop at the first DTD, entity or notation."""
 
 
 def index_elements(content: bytes) -> XMLIndex:
@@ -90,13 +90,24 @@ def index_elements(content: bytes) -> XMLIndex:
     def refuse_doctype(*_args):
         raise _DoctypeRefused
 
+    # Python's expat never reads an external entity or DTD unless a handler for it is
+    # set, and it never expands an entity that was not declared in a DTD. Even so, this
+    # parser must not depend on that: every DTD-related construct is refused outright,
+    # and parameter entities are switched off, so a change in the XMLLoader guard (or a
+    # library default) can not turn this second parse into a file read or an expansion.
+    parser.SetParamEntityParsing(xml.parsers.expat.XML_PARAM_ENTITY_PARSING_NEVER)
     parser.StartElementHandler = start
     parser.CharacterDataHandler = text
     parser.EndElementHandler = end
     parser.StartDoctypeDeclHandler = refuse_doctype
+    parser.EntityDeclHandler = refuse_doctype
+    parser.UnparsedEntityDeclHandler = refuse_doctype
+    parser.NotationDeclHandler = refuse_doctype
+    parser.ExternalEntityRefHandler = refuse_doctype
+    parser.SkippedEntityHandler = refuse_doctype
 
     try:
         parser.Parse(content, True)
-    except (xml.parsers.expat.ExpatError, _DoctypeRefused):
+    except (xml.parsers.expat.ExpatError, _DoctypeRefused, ValueError, LookupError):
         return XMLIndex()
     return index

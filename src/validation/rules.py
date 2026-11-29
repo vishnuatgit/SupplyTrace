@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 _NUMBER_RE = re.compile(r"^-?(\d+(\.\d*)?|\.\d+)$", re.ASCII)
+# No real amount needs more characters than this. A longer run of digits would parse to
+# infinity, which is not valid JSON (the response would fail) and poisons the vendor totals.
+MAX_AMOUNT_CHARS = 30
 
 # Amounts above this need a person to approve them before processing.
 REVIEW_THRESHOLD = 1_000_000
@@ -100,7 +103,7 @@ def parse_amount(raw) -> tuple[str, float | None]:
     text = str(raw).strip() if raw is not None else ""
     if not text:
         return "missing", None
-    if not _NUMBER_RE.match(text):
+    if len(text) > MAX_AMOUNT_CHARS or not _NUMBER_RE.match(text):
         return "invalid", None
     value = float(text)
     if value < 0:

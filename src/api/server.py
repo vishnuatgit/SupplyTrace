@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import os
+import unicodedata
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -13,7 +14,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints
 from starlette.concurrency import run_in_threadpool
 
 from src.api.analysis import (
@@ -538,7 +539,23 @@ def get_overview(recent: int = Query(15, ge=1, le=50)):
 
 # ---------- Review queue ----------
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+def plain_name(value: str) -> str:
+    """
+    A name for the history without hidden characters. Control and format characters
+    (right-to-left overrides, zero-width spaces) could make one person's name display as
+    another's in the review history and audit log, so they are refused.
+    """
+    if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in value):
+        raise ValueError("Names cannot contain control or invisible formatting characters")
+    return value
+
+
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    AfterValidator(plain_name),
+]
 Comment = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
@@ -596,6 +613,10 @@ async def send_to_review(
     analysed again here, so the queue never holds a result the client made up.
     `created` is false when the same file is already in the queue.
     """
+    try:
+        plain_name(actor)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     try:
         check_upload(file.filename, content, MAX_UPLOAD_BYTES)

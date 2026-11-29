@@ -35,8 +35,11 @@ def client_address(scope, trusted_proxies: int = 0) -> str:
     peer = (scope.get("client") or ("unknown", 0))[0]
     if trusted_proxies <= 0:
         return peer
-    headers = dict(scope["headers"])
-    forwarded = headers.get(b"x-forwarded-for", b"").decode("latin-1")
+    # A header sent on several lines means the same as one comma-joined line (RFC 9110
+    # 5.3), so every line counts; reading only one could let a client hide behind it.
+    forwarded = ",".join(
+        value.decode("latin-1") for name, value in scope["headers"] if name == b"x-forwarded-for"
+    )
     hops = [h.strip() for h in forwarded.split(",") if h.strip()]
     if len(hops) < trusted_proxies:
         return peer  # fewer proxies than expected: do not guess
@@ -119,7 +122,12 @@ class RateLimitMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """Strict-Transport-Security on HTTPS requests (directly, or via X-Forwarded-Proto)."""
+    """
+    Strict-Transport-Security on HTTPS requests (directly, or via X-Forwarded-Proto),
+    and on API responses `Cache-Control: no-store` (they hold per-visitor data, and a
+    shared cache must never serve one visitor's result or review to another) and
+    `X-Content-Type-Options: nosniff`.
+    """
 
     def __init__(self, app):
         self.app = app
@@ -132,11 +140,19 @@ class SecurityHeadersMiddleware:
         forwarded = headers.get(b"x-forwarded-proto", b"").decode("latin-1").split(",")[0]
         secure = scope.get("scheme") == "https" or forwarded.strip().lower() == "https"
 
+        is_api = scope["path"].startswith("/api/")
+
         async def send_with_headers(message):
-            if secure and message["type"] == "http.response.start":
-                message.setdefault("headers", []).append(
-                    (b"strict-transport-security", HSTS.encode())
-                )
+            if message["type"] == "http.response.start":
+                response_headers = message.setdefault("headers", [])
+                if secure:
+                    response_headers.append((b"strict-transport-security", HSTS.encode()))
+                if is_api:
+                    present = {name.lower() for name, _ in response_headers}
+                    if b"cache-control" not in present:
+                        response_headers.append((b"cache-control", b"no-store"))
+                    if b"x-content-type-options" not in present:
+                        response_headers.append((b"x-content-type-options", b"nosniff"))
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
