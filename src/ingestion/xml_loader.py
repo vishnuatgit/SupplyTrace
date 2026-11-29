@@ -72,6 +72,9 @@ class XMLLoader:
             raise XMLLoadError(
                 "Invalid or malformed XML file", position=(line, column + 1), reason=reason
             ) from e
+        except (ValueError, LookupError) as e:
+            # e.g. an encoding the parser cannot use ("multi-byte encodings are not supported")
+            raise XMLLoadError("The file's text encoding is not supported") from e
         return XMLLoader._flatten_tree(root)
 
     @staticmethod
