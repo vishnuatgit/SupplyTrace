@@ -308,10 +308,11 @@ SupplyTrace/
 │       └── ui.js          DOM helpers, formatting, toasts, tabs, drop zones
 ├── src/
 │   ├── api/               server.py (endpoints, security headers), analysis.py (the single-file
-│   │                      pipeline), upload_limit.py, samples/ (one-click sample invoices)
+│   │                      pipeline), security.py (rate limit, HSTS), upload_limit.py, samples/ (one-click sample invoices)
 │   ├── ingestion/         xml_loader.py (safe parse, flatten), parser.py (find ID and amount),
 │   │                      locator.py (line numbers)
 │   ├── validation/        rules.py (the rules, the checklist and the validator)
+│   ├── evaluation/        rules_eval.py, duplicates_eval.py, metrics.py (the evaluations)
 │   ├── invoices/          fields.py (key fields), store.py (fingerprints and duplicate detection)
 │   ├── reviews/           store.py (review queue, assignment, comments, history)
 │   ├── vendors/           store.py (vendor statistics, notes, trusted flag)
@@ -322,7 +323,7 @@ SupplyTrace/
 │   │                      bootstrap.py (startup data check)
 │   ├── dashboard/         exporter.py (summary CSV for BI tools), overview.py (dashboard numbers)
 │   └── utils/             audit.py (audit log writer and reader)
-├── scripts/               generate_data.py, run_pipeline.py
+├── scripts/               generate_data.py, run_pipeline.py, evaluate.py, benchmark.py
 ├── tests/                 pytest suite
 ├── docs/                  architecture.md, process-flows.md, roadmap.md, sdlc.md, walkthroughs/, screenshots/
 ├── render.yaml            Render Blueprint for the live demo
