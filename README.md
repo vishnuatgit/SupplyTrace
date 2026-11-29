@@ -157,6 +157,8 @@ A template with every variable is in `.env.example`.
 | `SUPPLYTRACE_MAX_UPLOAD_BYTES` | `1000000` | Largest accepted file, for single and batch checks. The frontend checks the same 1 MB limit before uploading. |
 | `SUPPLYTRACE_BOOTSTRAP` | `1` | Set to `0` to skip generating the demo dataset (and the starter invoices and sample reviews) on startup. |
 | `SUPPLYTRACE_DB_PATH` | `data/supplytrace.db` | SQLite file for the review queue, the invoice records behind duplicate detection and the vendor notes. |
+| `SUPPLYTRACE_RATE_LIMIT` | `1` | Set to `0` to turn the per-address rate limit off. |
+| `SUPPLYTRACE_TRUSTED_PROXIES` | `0` | How many proxies in front of the app add to `X-Forwarded-For`; the client address is then that many entries from the right. |
 | `DATABASE_URL` | unset | Use another database instead, for example a free PostgreSQL on Neon (also install a driver such as `psycopg2-binary`). On Render's free tier the disk is ephemeral, so with SQLite the reviews, invoice records and vendor notes reset on every redeploy. |
 
 The dev server (`python -m src.api.server`) listens on `127.0.0.1:8000` with auto-reload; in production run `uvicorn src.api.server:app --host 0.0.0.0 --port <port>`.
@@ -335,7 +337,9 @@ SupplyTrace/
 - Repeated elements, such as several invoice lines, collapse to the last one when flattened, and XML attributes are ignored.
 - The audit log is one shared file: every visitor sees the same log and dashboard, and on Render's free tier it resets on every restart or redeploy.
 - The model is retrained at every startup; there is no saved, versioned model.
-- No accounts or authentication. It is a demo, not a multi-user service.
+- No accounts or authentication. It is a demo, not a multi-user service: anyone who can reach it can check files, approve or reject reviews and edit vendor notes, and the names typed as "actor" are not verified. See [SECURITY.md](SECURITY.md) for what the demo does and does not protect and how to report a problem.
+- Write requests are rate-limited per client address (30 a minute, 6 for batch checks) by an in-memory limiter, so the counts reset on restart and are not shared between instances. Behind a proxy the address comes from `X-Forwarded-For` only when `SUPPLYTRACE_TRUSTED_PROXIES` says how many proxies add to it (1 in `render.yaml`; 0, the default, ignores the header). I could not confirm from Render's documentation exactly what its proxy chain writes, so if all visitors share one limit, check that setting.
+- The evaluations use synthetic data with answers known by construction (see Evaluation), so they do not show how the rules or the duplicate check do on real invoices.
 
 ## Author
 
