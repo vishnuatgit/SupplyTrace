@@ -280,24 +280,40 @@ def test_base_install_stays_small_and_extras_hold_the_rest(pyproject):
     assert {"fastapi", "uvicorn", "python-multipart"} <= {d.split(">")[0] for d in extras["server"]}
 
 
-def test_setup_hook_drops_web_modules_and_rewrites_imports():
+def test_setup_hook_drops_web_modules_and_rewrites_imports(monkeypatch):
     import importlib.util
+    import sys
+    import types
+
+    # setup.py imports setuptools, which a test environment need not have: use stand-ins
+    fake = types.ModuleType("setuptools")
+    fake.setup = lambda **kwargs: None
+    command = types.ModuleType("setuptools.command")
+    build_py = types.ModuleType("setuptools.command.build_py")
+    build_py.build_py = type("build_py", (), {})
+    monkeypatch.setitem(sys.modules, "setuptools", fake)
+    monkeypatch.setitem(sys.modules, "setuptools.command", command)
+    monkeypatch.setitem(sys.modules, "setuptools.command.build_py", build_py)
 
     spec = importlib.util.spec_from_file_location("supplytrace_setup", ROOT / "setup.py")
-    source = (ROOT / "setup.py").read_text(encoding="utf-8")
-    assert spec and "WEB_ONLY_MODULES" in source
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
 
-    namespace: dict = {}
-    code = source.split("setup(cmdclass")[0]
-    exec(compile(code, "setup.py", "exec"), namespace)  # defines the hook; does not build
-    rewrite = namespace["rewrite_imports"]
-    text = "from src.x import y\n    import src.z\nfrom src import w\nsrc_dir = 'src.json'\n"
-    assert rewrite(text) == (
-        "from supplytrace.x import y\n    import supplytrace.z\nfrom supplytrace import w\n"
-        "src_dir = 'src.json'\n"
+    text = "from src.x import y
+    import src.z
+from src import w
+src_dir = 'src.json'
+"
+    assert hook.rewrite_imports(text) == (
+        "from supplytrace.x import y
+    import supplytrace.z
+from supplytrace import w
+"
+        "src_dir = 'src.json'
+"
     )
-    assert ("supplytrace.api", "server") in namespace["WEB_ONLY_MODULES"]
-    assert ("supplytrace.api", "analysis") not in namespace["WEB_ONLY_MODULES"]
+    assert ("supplytrace.api", "server") in hook.WEB_ONLY_MODULES
+    assert ("supplytrace.api", "analysis") not in hook.WEB_ONLY_MODULES
 
 
 def test_every_module_the_cli_imports_is_in_the_wheel(pyproject):
