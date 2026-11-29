@@ -161,6 +161,47 @@ A template with every variable is in `.env.example`.
 
 The dev server (`python -m src.api.server`) listens on `127.0.0.1:8000` with auto-reload; in production run `uvicorn src.api.server:app --host 0.0.0.0 --port <port>`.
 
+## Evaluation
+
+The rules and the duplicate check are measured against files whose right answer is known by construction: each file is built from a specification, so what the system should say is decided before the code sees it. Everything is offline and deterministic (fixed seeds), and the tests in [`tests/test_evaluation.py`](tests/test_evaluation.py) fail CI if a result gets worse.
+
+- Date: 2026-11-29
+- Command: `python -m scripts.evaluate` (prints these tables; about 10 seconds)
+
+**Validation rules.** 1,069 files: 1,000 from the synthetic generator with a seed the model never trains on (2026), each valid or with one injected defect, and 69 hand-written edge cases: whitespace and comma decimals, zero and exactly-at-the-limit amounts, `NaN` and non-ASCII digits, an ID that is only a line, payment or party ID, amounts under other tag names, wrappers nested 20 and 90 levels deep, files with only the required fields, several defects at once, and files that must be refused (empty, malformed, DTD, entity expansion, nested over 100 levels). Positive means the rule is broken.
+
+| Rule | TP | FP | FN | TN | Precision | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| `missing_id` | 85 | 0 | 0 | 984 | 1.000 | 1.000 | 1.000 |
+| `missing_amount` | 68 | 0 | 0 | 1001 | 1.000 | 1.000 | 1.000 |
+| `amount_not_numeric` | 83 | 0 | 0 | 986 | 1.000 | 1.000 | 1.000 |
+| `amount_negative` | 75 | 0 | 0 | 994 | 1.000 | 1.000 | 1.000 |
+| `amount_above_review_limit` | 74 | 0 | 0 | 995 | 1.000 | 1.000 | 1.000 |
+
+Overall status, expected (rows) against actual (columns), where `REJECTED` is a file refused before any rule runs:
+
+| | VALID | INVALID | REQUIRES_REVIEW | REJECTED |
+|:--|--:|--:|--:|--:|
+| **VALID** | 680 | 0 | 0 | 0 |
+| **INVALID** | 0 | 308 | 0 | 0 |
+| **REQUIRES_REVIEW** | 0 | 0 | 74 | 0 |
+| **REJECTED** | 0 | 0 | 0 | 7 |
+
+All 1,069 files got the expected status and the expected set of broken rules. The evaluation found one bug, now fixed (with a regression test): with `<Invoice>` as the root, an `ID` inside an `InvoiceLine`, `PaymentMeans` or a party sat three levels deep and was taken for the transaction ID, so an invoice with no real ID passed as `VALID` (3 of the first run's 1,069 files, `missing_id` recall 0.965). Two results are design decisions rather than checks of a standard: the review-limit rule is only checked when every other rule passes, and an amount with an explicit plus sign (`+120.00`) is not a plain decimal.
+
+**Duplicate detection.** 520 pairs, 40 for each of 13 scenarios, checked in order against an in-memory database; each pair has its own supplier. Truth is *exact* (the same bytes), *likely* (the same invoice as a different file: re-formatted, an extra element, the supplier's name in other case and spacing, or the same number re-issued with a corrected amount and date) or *none* (two different invoices that look alike: a different number, amount and date; the same number from a different supplier; an amount one cent off; the same amount a month apart or with no dates).
+
+| Flag | TP | FP | FN | TN | Precision | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| exact duplicate | 80 | 0 | 0 | 440 | 1.000 | 1.000 | 1.000 |
+| likely duplicate | 160 | 40 | 40 | 280 | 0.800 | 0.800 | 0.800 |
+
+Every correct flag pointed at the right earlier invoice (240 of 240). All 80 exact pairs and all five "must stay clear" near-miss scenarios came out right. The 40 false positives and 40 misses are two scenarios that follow from how the likely rule works, not from noise: a different invoice from the same supplier with the same amount within 7 days is flagged, because a resend under a new number looks identical (a person decides); and a resend that leaves out the supplier is not found, because a likely match needs a supplier. The 0.800 figures therefore depend on how many of those pairs the set holds; read the per-scenario table from the script, not just the totals.
+
+**Risk model.** The holdout in the section above (300 train / 100 test, seed 42) is also a CI gate: the tests fail if the model's accuracy falls below 0.94, precision below 0.98, recall below 0.89 or ROC AUC below 0.95 (the measured values minus 0.02), or if it stops making the same calls as the rules.
+
+Limits of all this: the data is synthetic and the labels come from the construction, written by the same person who wrote the rules, so it shows that the code does what its author intended (and catches slips like the bug above), not that the rules suit real invoices. The corpus has no real-world formats such as full UBL, Peppol or cXML documents, no line-total or tax checks (the rules do not have any), and the duplicate pairs are single pairs, not a long-running stream of invoices.
+
 ## Benchmarks
 
 Processing time of `analyze_document()`, the function behind `POST /api/analyze`, over the 8 bundled samples and the 400 generated invoices (408 files; 1 warm-up pass, 5 timed passes, 2,040 timed invoices). The model is trained on a temporary synthetic batch; no network and no repository files are used.
@@ -187,7 +228,7 @@ python -m pytest                     # unit and integration tests, with coverage
 ruff check . && ruff format --check .
 ```
 
-The suite covers XML parsing and safety (DTDs, entity expansion, depth, size limits, empty files, parse-error positions), every validation rule, the rule checklist and every example on the rules page, line locating, the risk explanation (it must add up to the score), the single, batch and streamed endpoints (including that they agree and report the audit timestamp they wrote), the audit log, its filters and the dashboard overview, the review workflow (state transitions, API and an end-to-end run), duplicate detection with crafted invoices, the vendor statistics and the trusted flag (which must not change a result), the model card's holdout metrics, and the frontend's security headers. The tests use FastAPI's `TestClient` and temporary directories; they need no network and never write to the repository's `data/` or `results/`. CI runs the same commands on every push.
+The suite covers XML parsing and safety (DTDs, entity expansion, depth, size limits, empty files, parse-error positions), every validation rule, the rule checklist and every example on the rules page, line locating, the risk explanation (it must add up to the score), the single, batch and streamed endpoints (including that they agree and report the audit timestamp they wrote), the audit log, its filters and the dashboard overview, the review workflow (state transitions, API and an end-to-end run), duplicate detection with crafted invoices, the vendor statistics and the trusted flag (which must not change a result), the model card's holdout metrics, the evaluation gates above, the rate limits, and the frontend's security headers. The tests use FastAPI's `TestClient` and temporary directories; they need no network and never write to the repository's `data/` or `results/`. CI runs the same commands on every push.
 
 ## Deploy on Render
 
