@@ -7,6 +7,7 @@ dot-notation path in capitals, such as
 INVOICE.ACCOUNTINGSUPPLIERPARTY.PARTY.PARTYNAME.NAME.
 """
 
+import unicodedata
 from datetime import date
 
 from src.validation.rules import parse_amount
@@ -29,13 +30,31 @@ def _first(record: dict, wanted) -> str:
     return ""
 
 
+def fold_text(text: str) -> str:
+    """
+    A comparison form of free text: Unicode-normalized (NFKC, so full-width and
+    compatibility characters match their plain forms), without invisible characters
+    (zero-width spaces and joiners, bidi marks, variation selectors, control characters),
+    lower-cased, with runs of white space collapsed. Two spellings of the same name or
+    ID that differ only by such tricks get the same form.
+    """
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(
+        ch
+        for ch in text
+        if unicodedata.category(ch) not in ("Cf", "Cc") or ch.isspace()
+        if not "︀" <= ch <= "️"
+    )
+    return " ".join(unicodedata.normalize("NFKC", text.casefold()).split())
+
+
 def vendor_key(supplier_id: str, supplier_name: str) -> str:
     """
     One text per vendor: the supplier ID if the invoice has one, otherwise the name,
-    lower-cased with spaces collapsed so "Acme  Corp" and "acme corp" are the same vendor.
-    Empty when the invoice does not say who the supplier is.
+    folded (see fold_text) so "Acme  Corp", "acme corp" and "Acme​ Corp" are the
+    same vendor. Empty when the invoice does not say who the supplier is.
     """
-    return " ".join((supplier_id or supplier_name).casefold().split())
+    return fold_text(supplier_id or supplier_name)
 
 
 def parse_issue_date(text: str) -> date | None:

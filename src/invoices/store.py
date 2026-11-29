@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import Engine, and_, func, insert, select
 
-from src.invoices.fields import parse_issue_date
+from src.invoices.fields import fold_text, parse_issue_date
 from src.storage.schema import invoices, reviews
 
 EXACT, LIKELY = "exact", "likely"
@@ -124,14 +124,12 @@ class InvoiceStore:
         )
 
         if invoice_id:
-            same_id = conn.execute(
-                select(invoices)
-                .where(same_vendor, invoices.c.invoice_id == invoice_id)
-                .order_by(invoices.c.id)
-                .limit(1)
-            ).first()
-            if same_id:
-                return same_id, LIKELY, f"Same supplier and the same invoice ID ({invoice_id})."
+            # Compared in folded form, so an invisible character, a different case or
+            # full-width letters in the ID do not make a resent invoice look new.
+            wanted_id = fold_text(invoice_id)
+            for row in conn.execute(select(invoices).where(same_vendor).order_by(invoices.c.id)):
+                if fold_text(row.invoice_id or "") == wanted_id:
+                    return row, LIKELY, f"Same supplier and the same invoice ID ({invoice_id})."
 
         amount = fields["amount"]
         if amount is not None and fields["issue_date"]:
