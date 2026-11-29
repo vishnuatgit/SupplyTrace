@@ -180,6 +180,12 @@ def _make_invoice(rng: random.Random) -> tuple[str, str, int]:
     return xml, case, failed
 
 
+def labelled_invoices(count: int, seed: int) -> list[tuple[str, str]]:
+    """(XML, case) for `count` random invoices from `seed`. The case is the ground truth."""
+    rng = random.Random(seed)
+    return [_make_invoice(rng)[:2] for _ in range(count)]
+
+
 def generate_dataset(out_dir: str, count: int = DEFAULT_COUNT, seed: int = DEFAULT_SEED) -> list:
     """
     Writes `count` invoices (invoice_0001.xml, ...) and outcomes.csv to out_dir,

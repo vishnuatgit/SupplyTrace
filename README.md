@@ -50,7 +50,7 @@ Every user and system flow is written up, with diagrams, in **[docs/process-flow
 
 | Rule | Broken when | Example | Result |
 |:--|:--|:--|:--|
-| Transaction ID is present | No non-empty `TransactionID`, `InvoiceID` or `DocumentID`, and no plain `ID` within 3 levels of the root | an invoice with only a bank-account `ID` | `INVALID` |
+| Transaction ID is present | No non-empty `TransactionID`, `InvoiceID` or `DocumentID`, and no plain `ID` within 3 levels of the root and outside a line, payment or party element | an invoice with only a bank-account `ID` | `INVALID` |
 | Amount is present | No non-empty `PayableAmount`, `TotalAmount`, `InvoiceAmount`, `Amount` or `Total` | `<PayableAmount/>` | `INVALID` |
 | Amount is a number | The amount is not a plain decimal number | `12,50.00`, `USD 300.00`, `N/A` | `INVALID` |
 | Amount is not negative | The amount is below zero | `-2867.70` | `INVALID` |
@@ -157,9 +157,52 @@ A template with every variable is in `.env.example`.
 | `SUPPLYTRACE_MAX_UPLOAD_BYTES` | `1000000` | Largest accepted file, for single and batch checks. The frontend checks the same 1 MB limit before uploading. |
 | `SUPPLYTRACE_BOOTSTRAP` | `1` | Set to `0` to skip generating the demo dataset (and the starter invoices and sample reviews) on startup. |
 | `SUPPLYTRACE_DB_PATH` | `data/supplytrace.db` | SQLite file for the review queue, the invoice records behind duplicate detection and the vendor notes. |
+| `SUPPLYTRACE_RATE_LIMIT` | `1` | Set to `0` to turn the per-address rate limit off. |
+| `SUPPLYTRACE_TRUSTED_PROXIES` | `0` | How many proxies in front of the app add to `X-Forwarded-For`; the client address is then that many entries from the right. |
 | `DATABASE_URL` | unset | Use another database instead, for example a free PostgreSQL on Neon (also install a driver such as `psycopg2-binary`). On Render's free tier the disk is ephemeral, so with SQLite the reviews, invoice records and vendor notes reset on every redeploy. |
 
 The dev server (`python -m src.api.server`) listens on `127.0.0.1:8000` with auto-reload; in production run `uvicorn src.api.server:app --host 0.0.0.0 --port <port>`.
+
+## Evaluation
+
+The rules and the duplicate check are measured against files whose right answer is known by construction: each file is built from a specification, so what the system should say is decided before the code sees it. Everything is offline and deterministic (fixed seeds), and the tests in [`tests/test_evaluation.py`](tests/test_evaluation.py) fail CI if a result gets worse.
+
+- Date: 2026-11-29
+- Command: `python -m scripts.evaluate` (prints these tables; about 10 seconds)
+
+**Validation rules.** 1,069 files: 1,000 from the synthetic generator with a seed the model never trains on (2026), each valid or with one injected defect, and 69 hand-written edge cases: whitespace and comma decimals, zero and exactly-at-the-limit amounts, `NaN` and non-ASCII digits, an ID that is only a line, payment or party ID, amounts under other tag names, wrappers nested 20 and 90 levels deep, files with only the required fields, several defects at once, and files that must be refused (empty, malformed, DTD, entity expansion, nested over 100 levels). Positive means the rule is broken.
+
+| Rule | TP | FP | FN | TN | Precision | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| `missing_id` | 85 | 0 | 0 | 984 | 1.000 | 1.000 | 1.000 |
+| `missing_amount` | 68 | 0 | 0 | 1001 | 1.000 | 1.000 | 1.000 |
+| `amount_not_numeric` | 83 | 0 | 0 | 986 | 1.000 | 1.000 | 1.000 |
+| `amount_negative` | 75 | 0 | 0 | 994 | 1.000 | 1.000 | 1.000 |
+| `amount_above_review_limit` | 74 | 0 | 0 | 995 | 1.000 | 1.000 | 1.000 |
+
+Overall status, expected (rows) against actual (columns), where `REJECTED` is a file refused before any rule runs:
+
+| | VALID | INVALID | REQUIRES_REVIEW | REJECTED |
+|:--|--:|--:|--:|--:|
+| **VALID** | 680 | 0 | 0 | 0 |
+| **INVALID** | 0 | 308 | 0 | 0 |
+| **REQUIRES_REVIEW** | 0 | 0 | 74 | 0 |
+| **REJECTED** | 0 | 0 | 0 | 7 |
+
+All 1,069 files got the expected status and the expected set of broken rules. The evaluation found one bug, now fixed (with a regression test): with `<Invoice>` as the root, an `ID` inside an `InvoiceLine`, `PaymentMeans` or a party sat three levels deep and was taken for the transaction ID, so an invoice with no real ID passed as `VALID` (3 of the first run's 1,069 files, `missing_id` recall 0.965). Two results are design decisions rather than checks of a standard: the review-limit rule is only checked when every other rule passes, and an amount with an explicit plus sign (`+120.00`) is not a plain decimal.
+
+**Duplicate detection.** 520 pairs, 40 for each of 13 scenarios, checked in order against an in-memory database; each pair has its own supplier. Truth is *exact* (the same bytes), *likely* (the same invoice as a different file: re-formatted, an extra element, the supplier's name in other case and spacing, or the same number re-issued with a corrected amount and date) or *none* (two different invoices that look alike: a different number, amount and date; the same number from a different supplier; an amount one cent off; the same amount a month apart or with no dates).
+
+| Flag | TP | FP | FN | TN | Precision | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| exact duplicate | 80 | 0 | 0 | 440 | 1.000 | 1.000 | 1.000 |
+| likely duplicate | 160 | 40 | 40 | 280 | 0.800 | 0.800 | 0.800 |
+
+Every correct flag pointed at the right earlier invoice (240 of 240). All 80 exact pairs and all five "must stay clear" near-miss scenarios came out right. The 40 false positives and 40 misses are two scenarios that follow from how the likely rule works, not from noise: a different invoice from the same supplier with the same amount within 7 days is flagged, because a resend under a new number looks identical (a person decides); and a resend that leaves out the supplier is not found, because a likely match needs a supplier. The 0.800 figures therefore depend on how many of those pairs the set holds; read the per-scenario table from the script, not just the totals.
+
+**Risk model.** The holdout in the section above (300 train / 100 test, seed 42) is also a CI gate: the tests fail if the model's accuracy falls below 0.94, precision below 0.98, recall below 0.89 or ROC AUC below 0.95 (the measured values minus 0.02), or if it stops making the same calls as the rules.
+
+Limits of all this: the data is synthetic and the labels come from the construction, written by the same person who wrote the rules, so it shows that the code does what its author intended (and catches slips like the bug above), not that the rules suit real invoices. The corpus has no real-world formats such as full UBL, Peppol or cXML documents, no line-total or tax checks (the rules do not have any), and the duplicate pairs are single pairs, not a long-running stream of invoices.
 
 ## Benchmarks
 
@@ -187,7 +230,7 @@ python -m pytest                     # unit and integration tests, with coverage
 ruff check . && ruff format --check .
 ```
 
-The suite covers XML parsing and safety (DTDs, entity expansion, depth, size limits, empty files, parse-error positions), every validation rule, the rule checklist and every example on the rules page, line locating, the risk explanation (it must add up to the score), the single, batch and streamed endpoints (including that they agree and report the audit timestamp they wrote), the audit log, its filters and the dashboard overview, the review workflow (state transitions, API and an end-to-end run), duplicate detection with crafted invoices, the vendor statistics and the trusted flag (which must not change a result), the model card's holdout metrics, and the frontend's security headers. The tests use FastAPI's `TestClient` and temporary directories; they need no network and never write to the repository's `data/` or `results/`. CI runs the same commands on every push.
+The suite covers XML parsing and safety (DTDs, entity expansion, depth, size limits, empty files, parse-error positions), every validation rule, the rule checklist and every example on the rules page, line locating, the risk explanation (it must add up to the score), the single, batch and streamed endpoints (including that they agree and report the audit timestamp they wrote), the audit log, its filters and the dashboard overview, the review workflow (state transitions, API and an end-to-end run), duplicate detection with crafted invoices, the vendor statistics and the trusted flag (which must not change a result), the model card's holdout metrics, the evaluation gates above, the rate limits, and the frontend's security headers. The tests use FastAPI's `TestClient` and temporary directories; they need no network and never write to the repository's `data/` or `results/`. CI runs the same commands on every push.
 
 ## Deploy on Render
 
@@ -265,10 +308,11 @@ SupplyTrace/
 │       └── ui.js          DOM helpers, formatting, toasts, tabs, drop zones
 ├── src/
 │   ├── api/               server.py (endpoints, security headers), analysis.py (the single-file
-│   │                      pipeline), upload_limit.py, samples/ (one-click sample invoices)
+│   │                      pipeline), security.py (rate limit, HSTS), upload_limit.py, samples/ (one-click sample invoices)
 │   ├── ingestion/         xml_loader.py (safe parse, flatten), parser.py (find ID and amount),
 │   │                      locator.py (line numbers)
 │   ├── validation/        rules.py (the rules, the checklist and the validator)
+│   ├── evaluation/        rules_eval.py, duplicates_eval.py, metrics.py (the evaluations)
 │   ├── invoices/          fields.py (key fields), store.py (fingerprints and duplicate detection)
 │   ├── reviews/           store.py (review queue, assignment, comments, history)
 │   ├── vendors/           store.py (vendor statistics, notes, trusted flag)
@@ -279,7 +323,7 @@ SupplyTrace/
 │   │                      bootstrap.py (startup data check)
 │   ├── dashboard/         exporter.py (summary CSV for BI tools), overview.py (dashboard numbers)
 │   └── utils/             audit.py (audit log writer and reader)
-├── scripts/               generate_data.py, run_pipeline.py
+├── scripts/               generate_data.py, run_pipeline.py, evaluate.py, benchmark.py
 ├── tests/                 pytest suite
 ├── docs/                  architecture.md, process-flows.md, roadmap.md, sdlc.md, walkthroughs/, screenshots/
 ├── render.yaml            Render Blueprint for the live demo
@@ -294,7 +338,9 @@ SupplyTrace/
 - Repeated elements, such as several invoice lines, collapse to the last one when flattened, and XML attributes are ignored.
 - The audit log is one shared file: every visitor sees the same log and dashboard, and on Render's free tier it resets on every restart or redeploy.
 - The model is retrained at every startup; there is no saved, versioned model.
-- No accounts or authentication. It is a demo, not a multi-user service.
+- No accounts or authentication. It is a demo, not a multi-user service: anyone who can reach it can check files, approve or reject reviews and edit vendor notes, and the names typed as "actor" are not verified. See [SECURITY.md](SECURITY.md) for what the demo does and does not protect and how to report a problem.
+- Write requests are rate-limited per client address (30 a minute, 6 for batch checks) by an in-memory limiter, so the counts reset on restart and are not shared between instances. Behind a proxy the address comes from `X-Forwarded-For` only when `SUPPLYTRACE_TRUSTED_PROXIES` says how many proxies add to it (1 in `render.yaml`; 0, the default, ignores the header). I could not confirm from Render's documentation exactly what its proxy chain writes, so if all visitors share one limit, check that setting.
+- The evaluations use synthetic data with answers known by construction (see Evaluation), so they do not show how the rules or the duplicate check do on real invoices.
 
 ## Author
 

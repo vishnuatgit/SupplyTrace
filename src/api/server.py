@@ -24,6 +24,7 @@ from src.api.analysis import (
     rejected_result,
     too_large_detail,
 )
+from src.api.security import RateLimiter, RateLimitMiddleware, SecurityHeadersMiddleware
 from src.api.upload_limit import UploadSizeLimitMiddleware
 from src.dashboard.overview import build_overview
 from src.ingestion.parser import AMOUNT_TAGS, ID_TAGS, MAX_GENERIC_ID_DEPTH
@@ -60,6 +61,12 @@ BOOTSTRAP_DEMO_DATA = os.environ.get("SUPPLYTRACE_BOOTSTRAP", "1") != "0"
 # database (for example a free PostgreSQL on Neon).
 DATABASE_URL = os.environ.get("DATABASE_URL")
 DB_PATH = os.environ.get("SUPPLYTRACE_DB_PATH", DEFAULT_DB_PATH)
+
+# Per-client rate limits on the write routes (see src/api/security.py). The number of
+# proxies in front of the app that add to X-Forwarded-For is 0 unless said otherwise.
+RATE_LIMIT_ENABLED = os.environ.get("SUPPLYTRACE_RATE_LIMIT", "1") != "0"
+TRUSTED_PROXIES = int(os.environ.get("SUPPLYTRACE_TRUSTED_PROXIES", "0"))
+rate_limiter = RateLimiter()
 
 # A batch check takes up to this many files, each up to MAX_UPLOAD_BYTES.
 MAX_BATCH_FILES = 20
@@ -165,6 +172,7 @@ ERROR_RESPONSES = {
         )
     },
     413: {"description": "The upload is over the size limit"},
+    429: {"description": "Too many requests from one address; see the Retry-After header"},
 }
 
 
@@ -256,6 +264,14 @@ app.add_middleware(
     paths=("/api/analyze/batch", "/api/analyze/batch/stream"),
     detail=BATCH_TOO_LARGE_DETAIL,
 )
+# Added last, so they wrap everything above: a refused request never reads its body.
+app.add_middleware(
+    RateLimitMiddleware,
+    limiter=rate_limiter,
+    trusted_proxies=TRUSTED_PROXIES,
+    enabled=RATE_LIMIT_ENABLED,
+)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.post("/api/analyze", tags=["analysis"], responses=ERROR_RESPONSES)

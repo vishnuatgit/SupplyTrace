@@ -26,3 +26,11 @@ def temp_database(tmp_path, monkeypatch):
 
     monkeypatch.setattr(server, "DATABASE_URL", None)
     monkeypatch.setattr(server, "DB_PATH", str(tmp_path / "db" / "supplytrace.db"))
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """The limiter's counts are per process: start every test with none."""
+    from src.api import server
+
+    server.rate_limiter.reset()
