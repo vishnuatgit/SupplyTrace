@@ -88,6 +88,18 @@ def test_deeply_nested_generic_id_is_not_the_transaction_id():
     assert XMLParser.standardize(raw)["ID"] == ""
 
 
+def test_line_payment_and_party_ids_are_not_the_transaction_id():
+    # Regression, found by the rule evaluation: with <Invoice> as the root these sit
+    # three levels deep, and used to count as the transaction ID.
+    for container in ("InvoiceLine", "PaymentMeans", "AccountingSupplierParty"):
+        assert XMLParser.standardize({f"Invoice.{container}.ID": "X9"})["ID"] == ""
+
+
+def test_generic_id_directly_under_an_invoice_is_used():
+    assert XMLParser.standardize({"Doc.Invoice.ID": "INV-9"})["ID"] == "INV-9"
+    assert XMLParser.standardize({"Doc.Header.ID": "H-1"})["ID"] == "H-1"
+
+
 def test_top_level_generic_id_is_used():
     assert XMLParser.standardize({"Invoice.ID": "INV-9"})["ID"] == "INV-9"
 

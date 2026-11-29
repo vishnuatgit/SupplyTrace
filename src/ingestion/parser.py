@@ -2,10 +2,23 @@
 ID_TAGS = ("TransactionID", "InvoiceID", "DocumentID", "ID")
 AMOUNT_TAGS = ("PayableAmount", "TotalAmount", "InvoiceAmount", "Amount", "Total")
 
-# A bare <ID> only counts this close to the root (counted in path segments), so a
-# nested account or party ID (e.g. PayeeFinancialAccount.ID) is never mistaken
-# for the transaction ID.
+# A bare <ID> only counts this close to the root (counted in path segments), and not
+# inside a line, payment, party or account element, so the ID of one of those (e.g.
+# InvoiceLine.ID, PayeeFinancialAccount.ID) is never mistaken for the transaction ID.
 MAX_GENERIC_ID_DEPTH = 3
+NON_INVOICE_ID_PARENTS = {"SUPPLIER", "SELLER", "BUYER", "CUSTOMER", "ITEM", "DELIVERY"}
+NON_INVOICE_ID_SUFFIXES = ("LINE", "PARTY", "ACCOUNT", "MEANS", "TERMS")
+
+
+def generic_id_counts(parts: list[str]) -> bool:
+    """
+    Whether a bare <ID> at this path (its segments, in any case) may be the
+    transaction ID: close to the root, and not inside a line, payment, party or account.
+    """
+    if len(parts) > MAX_GENERIC_ID_DEPTH:
+        return False
+    parent = parts[-2].upper() if len(parts) > 1 else ""
+    return parent not in NON_INVOICE_ID_PARENTS and not parent.endswith(NON_INVOICE_ID_SUFFIXES)
 
 
 def _uppercase_keys(raw_data: dict) -> dict:
@@ -17,18 +30,18 @@ def _uppercase_keys(raw_data: dict) -> dict:
     }
 
 
-def _first_key(data: dict, tags: tuple, generic_id_depth: int | None = None) -> str | None:
+def _first_key(data: dict, tags: tuple, restrict_generic_id: bool = False) -> str | None:
     """
     The first key whose last segment is one of `tags` and whose value is not empty.
-    Earlier tags win over later ones. With generic_id_depth, a bare ID only
-    counts when the key has at most that many segments.
+    Earlier tags win over later ones. With restrict_generic_id, a bare ID only
+    counts where generic_id_counts() allows it.
     """
     for tag in (t.upper() for t in tags):
         for key, value in data.items():
             parts = key.split(".")
             if parts[-1] != tag or not value:
                 continue
-            if generic_id_depth is not None and tag == "ID" and len(parts) > generic_id_depth:
+            if restrict_generic_id and tag == "ID" and not generic_id_counts(parts):
                 continue
             return key
     return None
@@ -36,7 +49,7 @@ def _first_key(data: dict, tags: tuple, generic_id_depth: int | None = None) -> 
 
 def _field_sources(data: dict) -> dict:
     return {
-        "ID": _first_key(data, ID_TAGS, MAX_GENERIC_ID_DEPTH),
+        "ID": _first_key(data, ID_TAGS, restrict_generic_id=True),
         "AMOUNT": _first_key(data, AMOUNT_TAGS),
     }
 

@@ -50,7 +50,7 @@ Every user and system flow is written up, with diagrams, in **[docs/process-flow
 
 | Rule | Broken when | Example | Result |
 |:--|:--|:--|:--|
-| Transaction ID is present | No non-empty `TransactionID`, `InvoiceID` or `DocumentID`, and no plain `ID` within 3 levels of the root | an invoice with only a bank-account `ID` | `INVALID` |
+| Transaction ID is present | No non-empty `TransactionID`, `InvoiceID` or `DocumentID`, and no plain `ID` within 3 levels of the root and outside a line, payment or party element | an invoice with only a bank-account `ID` | `INVALID` |
 | Amount is present | No non-empty `PayableAmount`, `TotalAmount`, `InvoiceAmount`, `Amount` or `Total` | `<PayableAmount/>` | `INVALID` |
 | Amount is a number | The amount is not a plain decimal number | `12,50.00`, `USD 300.00`, `N/A` | `INVALID` |
 | Amount is not negative | The amount is below zero | `-2867.70` | `INVALID` |

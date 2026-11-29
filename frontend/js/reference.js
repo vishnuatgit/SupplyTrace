@@ -61,7 +61,7 @@ function rulesSection(data) {
             el('span', { class: 'rule-num', 'aria-hidden': 'true' }, icon('search')),
             el('h3', { id: 'where-found-title', text: 'Where the ID and the amount are found' })),
         el('p', {}, el('strong', { text: 'Transaction ID: ' }), 'the first non-empty ', chips(idTags), ' at any depth, or a plain ', el('code', { class: 'tag-chip', text: '<ID>' }),
-            ` within ${data.generic_id_max_depth} levels of the root, so a nested bank-account ID is never taken for it.`),
+            ` within ${data.generic_id_max_depth} levels of the root and outside a line, payment or party element, so the ID of a line, a payment or a bank account is never taken for it.`),
         el('p', {}, el('strong', { text: 'Amount: ' }), 'the first non-empty ', chips(data.amount_tags), `. Namespaces are ignored, and the amount must be a plain decimal number. Above ${formatNumber(data.review_threshold)} a person has to review it.`));
     return el('section', { class: 'glass-panel reference-panel', 'aria-labelledby': 'rules-heading' },
         el('div', { class: 'panel-header' },

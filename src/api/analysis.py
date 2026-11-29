@@ -14,7 +14,13 @@ import time
 
 from src.features.extractor import FEATURE_LABELS, FeatureExtractor
 from src.ingestion.locator import XMLIndex, index_elements
-from src.ingestion.parser import AMOUNT_TAGS, ID_TAGS, MAX_GENERIC_ID_DEPTH, XMLParser
+from src.ingestion.parser import (
+    AMOUNT_TAGS,
+    ID_TAGS,
+    MAX_GENERIC_ID_DEPTH,
+    XMLParser,
+    generic_id_counts,
+)
 from src.ingestion.xml_loader import XMLLoader, XMLLoadError
 from src.invoices.fields import key_fields
 from src.prediction.model import RiskPredictor
@@ -226,7 +232,7 @@ def locate_finding(rule: Rule, fields: dict, index: XMLIndex) -> dict:
     if rule.field == "ID":
         note = (
             "No TransactionID, InvoiceID or DocumentID element was found, "
-            f"and no plain ID within {MAX_GENERIC_ID_DEPTH} levels of the root."
+            f"and no plain ID outside a line, payment or party within {MAX_GENERIC_ID_DEPTH} levels of the root."
         )
     else:
         note = f"No {', '.join(AMOUNT_TAGS[:-1])} or {AMOUNT_TAGS[-1]} element was found."
@@ -288,7 +294,7 @@ def _empty_candidate(field_name: str, index: XMLIndex):
         tag = element.tag.upper()
         if element.has_text or element.has_children or tag not in tags:
             continue
-        if field_name == "ID" and tag == "ID" and element.depth > MAX_GENERIC_ID_DEPTH:
+        if field_name == "ID" and tag == "ID" and not generic_id_counts(element.path.split(".")):
             continue  # a nested account or party ID, not the transaction ID
         return element
     return None
