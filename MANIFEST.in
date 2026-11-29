@@ -1,0 +1,3 @@
+include LICENSE README.md
+recursive-include src *.py
+global-exclude __pycache__ *.py[cod]

@@ -107,6 +107,39 @@ A single check (`POST /api/analyze`), a batch (`POST /api/analyze/batch`) and a 
 | Quality | pytest, pytest-cov, Ruff, GitHub Actions (Python 3.11 and 3.12) |
 | Hosting | Render (Blueprint in `render.yaml`) |
 
+## Install the command-line tool
+
+> Available after the first release (v0.1.0) is published to PyPI; until then install from a checkout with `pip install .`.
+
+```bash
+pipx install supplytrace            # or: pip install supplytrace
+pipx install "supplytrace[risk]"    # adds the experimental risk score (numpy, pandas, scikit-learn)
+```
+
+`supplytrace validate` checks invoice XML files offline, with the same rules, line numbers and duplicate detection as the web app:
+
+```console
+$ supplytrace validate invoices/*.xml
+invoices/a.xml: VALID (ID TXN-48180)
+invoices/b.xml: INVALID (ID TXN-48184)
+  - amount_not_numeric: Invalid format: AMOUNT must be numeric (line 47)
+invoices/c.xml: VALID (ID TXN-48180)
+  - likely duplicate of invoices/a.xml: Same supplier and the same invoice ID (TXN-48180).
+3 file(s): 2 valid, 1 invalid, 0 need review, 0 unreadable, 1 duplicate(s).
+```
+
+| Option | What it does |
+|:--|:--|
+| `--json` | Machine-readable output: a summary and, per file, the verdict, the failing rules with lines, the duplicate flag |
+| `--risk` | Adds the experimental risk score (needs `supplytrace[risk]`; trained on synthetic data, not for approving payments) |
+| `--quiet` | Prints only files with a problem |
+| `--allow-review` | Exits 0 when files only need review (high value) or are duplicates |
+| `--version`, `--help` | |
+
+Exit codes: `0` every file is `VALID`; `1` a file is `INVALID` or could not be read; `3` nothing is invalid but a file needs review or is a duplicate; `2` a usage error. Duplicates are looked for among the files given in one run: the same bytes (SHA-256) are an exact duplicate, the same supplier with the same invoice ID (or amount and date) a likely one.
+
+Files are parsed through the same hardened path as the web app (`defusedxml`, DTDs refused, nesting limit) and must be under 1 MB. Nothing is uploaded; the command works offline. The base install needs only `defusedxml` and `SQLAlchemy`; the web app's dependencies are in the `server` extra and are meant for running from a checkout.
+
 ## Run locally
 
 ```bash
@@ -285,6 +318,7 @@ The environment variables in [Configuration](#configuration) can be added in the
 
 ```text
 SupplyTrace/
+├── setup.py               build hook: ships the command-line subset of src/ as the `supplytrace` package
 ├── frontend/
 │   ├── index.html         the seven views: check (dashboard), batch, review, vendors, audit log, rules and model, about
 │   ├── styles.css         dark and light themes
