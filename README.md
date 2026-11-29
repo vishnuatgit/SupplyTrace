@@ -7,6 +7,7 @@ Validate nested supplier XML invoices (UBL-style) with deterministic rules that 
 Bad invoice data rarely fails where it arrives. It fails later, several systems downstream, where it is hard to trace back to the file that caused it. SupplyTrace checks each file at the door.
 
 [![CI](https://github.com/vishnuatgit/SupplyTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/vishnuatgit/SupplyTrace/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/supplytrace)](https://pypi.org/project/supplytrace/)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -109,7 +110,7 @@ A single check (`POST /api/analyze`), a batch (`POST /api/analyze/batch`) and a 
 
 ## Install the command-line tool
 
-> Available after the first release (v0.1.0) is published to PyPI; until then install from a checkout with `pip install .`.
+On PyPI as [`supplytrace`](https://pypi.org/project/supplytrace/), published from this repository's release workflow with signed provenance.
 
 ```bash
 pipx install supplytrace            # or: pip install supplytrace
