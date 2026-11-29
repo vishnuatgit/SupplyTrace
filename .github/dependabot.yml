@@ -7,6 +7,11 @@ updates:
     groups:
       python-dependencies:
         patterns: ["*"]
+    ignore:
+      # numpy 2.5 needs Python 3.12; the app, the Dockerfile and CI run on 3.11.
+      # Remove this when the project moves to Python 3.12.
+      - dependency-name: "numpy"
+        versions: [">=2.5"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
