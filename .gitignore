@@ -33,3 +33,8 @@ htmlcov/
 # Local database
 data/*.db
 data/*.db-*
+
+# Packaging
+dist/
+build/
+*.egg-info/

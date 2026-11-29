@@ -1,3 +1,83 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "supplytrace"
+version = "0.1.0"
+description = "Validate supplier XML invoices offline: deterministic rules with line numbers, duplicate detection and an experimental risk score."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Vishnu" }]
+keywords = ["invoice", "xml", "ubl", "validation", "duplicates", "accounts-payable", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Accounting",
+    "Topic :: Software Development :: Quality Assurance",
+]
+# What the `supplytrace validate` command needs. Risk scores and the web app need extras.
+dependencies = [
+    "defusedxml>=0.7.1",
+    "sqlalchemy>=2.0.30",
+]
+
+[project.optional-dependencies]
+# `supplytrace validate --risk`: the experimental Random Forest
+risk = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+]
+# The web app and REST API (run from a checkout: python -m src.api.server)
+server = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/vishnuatgit/SupplyTrace"
+Source = "https://github.com/vishnuatgit/SupplyTrace"
+Issues = "https://github.com/vishnuatgit/SupplyTrace/issues"
+Demo = "https://supplytrace-fkpq.onrender.com"
+Changelog = "https://github.com/vishnuatgit/SupplyTrace/blob/main/CHANGELOG.md"
+
+[project.scripts]
+supplytrace = "supplytrace.cli:main"
+
+[tool.setuptools]
+# The application's modules live in src/ and import each other as `src.x`. The wheel installs
+# the command-line subset as `supplytrace` (setup.py rewrites those imports while building),
+# so nothing named `src` lands in site-packages. The web app, its frontend, scripts and tests
+# stay in the repository.
+packages = [
+    "supplytrace",
+    "supplytrace.api",
+    "supplytrace.dashboard",
+    "supplytrace.features",
+    "supplytrace.ingestion",
+    "supplytrace.invoices",
+    "supplytrace.pipeline",
+    "supplytrace.prediction",
+    "supplytrace.storage",
+    "supplytrace.utils",
+    "supplytrace.validation",
+]
+package-dir = { "supplytrace" = "src" }
+include-package-data = false
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
