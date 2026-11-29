@@ -15,3 +15,7 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      # One proxy (Render's) in front of the app: the rate limiter reads the client
+      # address from the last X-Forwarded-For entry, which that proxy wrote.
+      - key: SUPPLYTRACE_TRUSTED_PROXIES
+        value: "1"
