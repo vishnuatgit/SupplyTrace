@@ -299,18 +299,10 @@ def test_setup_hook_drops_web_modules_and_rewrites_imports(monkeypatch):
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
 
-    text = "from src.x import y
-    import src.z
-from src import w
-src_dir = 'src.json'
-"
+    text = "from src.x import y\n    import src.z\nfrom src import w\nsrc_dir = 'src.json'\n"
     assert hook.rewrite_imports(text) == (
-        "from supplytrace.x import y
-    import supplytrace.z
-from supplytrace import w
-"
-        "src_dir = 'src.json'
-"
+        "from supplytrace.x import y\n    import supplytrace.z\nfrom supplytrace import w\n"
+        "src_dir = 'src.json'\n"
     )
     assert ("supplytrace.api", "server") in hook.WEB_ONLY_MODULES
     assert ("supplytrace.api", "analysis") not in hook.WEB_ONLY_MODULES
