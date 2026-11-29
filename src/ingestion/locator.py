@@ -11,7 +11,7 @@ Paths are built exactly like XMLLoader's flattened keys: local tag names (the
 namespace removed) joined with dots, e.g. "Invoice.LegalMonetaryTotal.PayableAmount".
 """
 
-import xml.parsers.expat
+import xml.parsers.expat  # nosemgrep: use-defused-xml (every DTD handler below refuses; see index_elements)
 from dataclasses import dataclass, field
 
 

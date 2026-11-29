@@ -1,8 +1,8 @@
 import logging
 import os
-import xml.etree.ElementTree as ET
 
 from defusedxml import DefusedXmlException
+from defusedxml.ElementTree import ParseError
 from defusedxml.ElementTree import fromstring as safe_fromstring
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -66,7 +66,7 @@ class XMLLoader:
             root = safe_fromstring(content, forbid_dtd=True)
         except DefusedXmlException as e:
             raise XMLLoadError("DTDs and entity declarations are not allowed") from e
-        except ET.ParseError as e:
+        except ParseError as e:
             line, column = e.position
             reason = str(e).split(":", 1)[0]
             raise XMLLoadError(
