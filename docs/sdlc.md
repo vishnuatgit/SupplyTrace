@@ -40,7 +40,7 @@ Coverage is measured: pytest runs with `--cov=src --cov-report=term-missing` ([p
 
 ## 5. Deployment
 
-- **Build.** No container. Render builds with `pip install -r requirements.txt && python -m scripts.generate_data && python -m scripts.run_pipeline`, then starts `uvicorn src.api.server:app --host 0.0.0.0 --port $PORT` ([render.yaml](../render.yaml)). Python is 3.11.9.
+- **Build.** Render uses its Python runtime, not a container: it builds with `pip install -r requirements.txt && python -m scripts.generate_data && python -m scripts.run_pipeline`, then starts `uvicorn src.api.server:app --host 0.0.0.0 --port $PORT` ([render.yaml](../render.yaml)). Python is 3.11.9. The repo also has a [Dockerfile](../Dockerfile), which CI builds and smoke-tests.
 - **Hosting.** Render free plan, Singapore region, health check `/healthz`. The disk is ephemeral, so the audit log and SQLite data reset on redeploy.
 - **Environments.** One: production. There is no staging or UAT environment. Live demo: https://supplytrace-fkpq.onrender.com (README).
 - **Release path.** `autoDeployTrigger: checksPass` deploys each commit to `main` once GitHub checks pass.
