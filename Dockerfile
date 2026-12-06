@@ -1,6 +1,6 @@
 # Mirrors render.yaml: install requirements, generate the synthetic batch and run
 # the pipeline at build time, then start uvicorn.
-FROM python:3.11-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
