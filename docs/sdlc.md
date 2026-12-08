@@ -45,7 +45,7 @@ Coverage is measured: pytest runs with `--cov=src --cov-report=term-missing` ([p
 - **Build.** Render uses its Python runtime, not a container: it builds with `pip install -r requirements.txt && python -m scripts.generate_data && python -m scripts.run_pipeline`, then starts `uvicorn src.api.server:app --host 0.0.0.0 --port $PORT` ([render.yaml](../render.yaml)). Python is 3.11.9. The repo also has a [Dockerfile](../Dockerfile), which CI builds and smoke-tests.
 - **Hosting.** Render free plan, Singapore region, health check `/healthz`. The disk is ephemeral, so the audit log and SQLite data reset on redeploy.
 - **Environments.** One: production. There is no staging or UAT environment. Live demo: https://supplytrace-fkpq.onrender.com (README).
-- **Release path.** `autoDeployTrigger: checksPass` deploys each commit to `main` once GitHub checks pass.
+- **Release path.** `autoDeployTrigger: checksPass` deploys each commit to `main` once GitHub checks pass. CI's `deploy` job also calls the service's Render deploy hook (a repository secret) once every check on `main` has passed, because the automatic trigger did not always fire.
 
 ```mermaid
 flowchart LR
@@ -71,7 +71,7 @@ flowchart LR
 - **No staging.** Every merge to `main` goes to the one live service. Next: add a second Render service for a branch.
 - **No deploy smoke test.** CI never starts the built app. Next: add a CI step that starts uvicorn and requests `/healthz`.
 - **No browser tests.** Next: add a small Playwright test of the sample check.
-- **Single author.** No peer review of pull requests. Next: ask a reviewer for one pull request and require it on `main`.
+- **Single author.** No peer review of pull requests. Since 2026-11-29 a ruleset requires a pull request and passing checks on `main`, and blocks force-pushes and deletion. Next: ask a reviewer for one pull request.
 - **Ephemeral data.** Reviews and vendor notes reset on redeploy. Next: set `DATABASE_URL` to a free PostgreSQL.
 - **No coverage gate or dependency updates.** Next: add `--cov-fail-under` and a dependency update bot.
 - **Model not versioned.** Next: save the trained model with a version and date.
