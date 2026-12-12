@@ -4,6 +4,11 @@ All notable changes to SupplyTrace are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Docs
+- README links are absolute, so the PyPI project page renders its images and links.
+
 ### Security
 - **Security headers on every response**, not only the pages: a Content-Security-Policy (JSON may load nothing at all, and `/docs` has its own), `X-Frame-Options`, `Permissions-Policy`, and same-origin opener and resource policies. `/healthz` stays loadable from other sites.
 - **Hash-locked dependencies:** `requirements.in` lists the packages and `requirements.txt` locks every one, including indirect ones, by hash. The Docker base image is pinned by digest.
