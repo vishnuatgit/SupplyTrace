@@ -9,7 +9,7 @@ Bad invoice data rarely fails where it arrives. It fails later, several systems 
 [![CI](https://github.com/vishnuatgit/SupplyTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/vishnuatgit/SupplyTrace/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/supplytrace)](https://pypi.org/project/supplytrace/)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/vishnuatgit/SupplyTrace/blob/main/LICENSE)
 
 ## Live demo
 
@@ -19,9 +19,9 @@ Pick one of the sample invoices (valid, sparse, missing ID, missing amount, bad 
 
 Everything in the demo is synthetic: the dashboard starts from a batch of 400 generated invoices and the risk model is trained on them. Please don't upload real invoices.
 
-![The SupplyTrace Payload Inspector checking an invoice whose amount is written as 12,50.00: the pipeline strip shows the time the server spent on each stage, the verdict is INVALID, and the rule checklist points at line 47](docs/screenshots/result.png)
+![The SupplyTrace Payload Inspector checking an invoice whose amount is written as 12,50.00: the pipeline strip shows the time the server spent on each stage, the verdict is INVALID, and the rule checklist points at line 47](https://raw.githubusercontent.com/vishnuatgit/SupplyTrace/main/docs/screenshots/result.png)
 
-More screenshots: [dashboard](docs/screenshots/home.png), [batch check of the eight samples](docs/screenshots/cover.png), [mobile result](docs/screenshots/mobile.png).
+More screenshots: [dashboard](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/screenshots/home.png), [batch check of the eight samples](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/screenshots/cover.png), [mobile result](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/screenshots/mobile.png).
 
 ## What it does
 
@@ -30,7 +30,7 @@ More screenshots: [dashboard](docs/screenshots/home.png), [batch check of the ei
 3. **Score the risk (experimental).** Eight validation signals go to a Random Forest trained on the synthetic batch. The score comes with what drove it: the training base rate plus one contribution per feature.
 4. **Log it.** One JSON line per file goes to a rotating audit log, which also feeds the dashboard.
 
-Every user and system flow is written up, with diagrams, in **[docs/process-flows.md](docs/process-flows.md)**.
+Every user and system flow is written up, with diagrams, in **[docs/process-flows.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/process-flows.md)**.
 
 ## Features
 
@@ -40,9 +40,9 @@ Every user and system flow is written up, with diagrams, in **[docs/process-flow
 - **Results you can act on.** A verdict banner, a rule-by-rule checklist where clicking a rule jumps to and highlights its line, the XML with syntax colours, line numbers and marked lines, the risk score with a waterfall of what drove it, and a JSON report download.
 - **Malformed XML points at the break.** A file that is not well-formed gets the line, column and reason from the parser. The page marks that line, and Fix in sandbox opens the file with the caret on it, the reason above the editor and the line marked until the next edit.
 - **Batch check.** Up to 20 files of up to 1 MB, streamed back one by one: each file's row fills in as soon as the server has checked it, with a real progress bar. Then summary tiles, a status bar, a risk strip plot, the rules broken, a sortable table, a drawer to drill into any file (previous and next follow the table's sort), and CSV or JSON downloads. A file that cannot be read is listed as `REJECTED` instead of failing the batch, and a batch cut off by the network can be retried as it was.
-- **Review queue.** Invoices above the review limit and likely duplicates are queued automatically, and an invalid one can be sent from its result. Assign a reviewer, comment, approve or reject (a comment is required), and see the full append-only history per invoice, next to the rule checklist and risk explanation the check produced. Walkthrough: [docs/walkthroughs/01-review-workflow.md](docs/walkthroughs/01-review-workflow.md); what is planned and what was dropped: [docs/roadmap.md](docs/roadmap.md).
-- **Duplicate detection.** Every analysed invoice is fingerprinted (SHA-256 of the file) and its supplier, ID, date and amount recorded. The same file again is an **exact** duplicate; a different file with the same supplier and ID, or the same supplier and amount within 7 days, is a **likely** duplicate and goes to the review queue. The flag, the reason and the earlier invoice show in single and batch results, the review page and the audit log. Walkthrough: [docs/walkthroughs/02-duplicate-detection.md](docs/walkthroughs/02-duplicate-detection.md).
-- **Vendor directory.** Every supplier seen in the checked invoices, with invoice count, status breakdown, total and average amount (per currency), duplicates flagged, average risk and last seen, a list of its invoices, editable notes and a **trusted** flag. The trusted flag is shown on results and written to the audit log, and never changes validation. Walkthrough: [docs/walkthroughs/03-vendor-directory.md](docs/walkthroughs/03-vendor-directory.md).
+- **Review queue.** Invoices above the review limit and likely duplicates are queued automatically, and an invalid one can be sent from its result. Assign a reviewer, comment, approve or reject (a comment is required), and see the full append-only history per invoice, next to the rule checklist and risk explanation the check produced. Walkthrough: [docs/walkthroughs/01-review-workflow.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/walkthroughs/01-review-workflow.md); what is planned and what was dropped: [docs/roadmap.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/roadmap.md).
+- **Duplicate detection.** Every analysed invoice is fingerprinted (SHA-256 of the file) and its supplier, ID, date and amount recorded. The same file again is an **exact** duplicate; a different file with the same supplier and ID, or the same supplier and amount within 7 days, is a **likely** duplicate and goes to the review queue. The flag, the reason and the earlier invoice show in single and batch results, the review page and the audit log. Walkthrough: [docs/walkthroughs/02-duplicate-detection.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/walkthroughs/02-duplicate-detection.md).
+- **Vendor directory.** Every supplier seen in the checked invoices, with invoice count, status breakdown, total and average amount (per currency), duplicates flagged, average risk and last seen, a list of its invoices, editable notes and a **trusted** flag. The trusted flag is shown on results and written to the audit log, and never changes validation. Walkthrough: [docs/walkthroughs/03-vendor-directory.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/walkthroughs/03-vendor-directory.md).
 - **Audit log.** Filter by status and source, search file names and transaction IDs, open and copy the exact JSON line, export what is shown.
 - **Rules and model card.** Each rule with an example that breaks it (the tests run every example through the real pipeline), and a model card whose numbers the server computes at startup.
 - **Dark and light themes**, keyboard access, visible focus, screen-reader announcements, reduced-motion support and no horizontal scrolling down to 360 px.
@@ -57,13 +57,13 @@ Every user and system flow is written up, with diagrams, in **[docs/process-flow
 | Amount is not negative | The amount is below zero | `-2867.70` | `INVALID` |
 | Amount is within the review limit | The amount is above 1,000,000 (checked only when the others pass) | `4750000.00` | `REQUIRES_REVIEW` |
 
-The rules are defined once in [`src/validation/rules.py`](src/validation/rules.py), where `Validator.checklist()` decides every rule's state and the status is derived from it, and they are served by `GET /api/rules`.
+The rules are defined once in [`src/validation/rules.py`](https://github.com/vishnuatgit/SupplyTrace/blob/main/src/validation/rules.py), where `Validator.checklist()` decides every rule's state and the status is derived from it, and they are served by `GET /api/rules`.
 
 ## Risk model (experimental)
 
 The status comes from the rules. The risk score is there to show a small ML component end to end, honestly: it is trained on synthetic data and says nothing about real suppliers.
 
-- **Data.** [`src/pipeline/synthetic.py`](src/pipeline/synthetic.py) writes 400 UBL-style invoices from a fixed seed: 65% valid and 7% each missing the ID, missing the amount, with a non-numeric amount, with a negative amount, or above the review limit. Independently, 40% may leave optional fields out and 20% are wrapped in a transport envelope.
+- **Data.** [`src/pipeline/synthetic.py`](https://github.com/vishnuatgit/SupplyTrace/blob/main/src/pipeline/synthetic.py) writes 400 UBL-style invoices from a fixed seed: 65% valid and 7% each missing the ID, missing the amount, with a non-numeric amount, with a negative amount, or above the review limit. Independently, 40% may leave optional fields out and 20% are wrapped in a transport envelope.
 - **Label.** A simulated downstream outcome. A file that breaks a rule or needs review always fails. Any other file fails with probability 2% + 4% per missing optional field + 3% if the amount is 100,000 or more + 3% if it is wrapped, capped at 20%.
 - **Features.** Missing ID, missing amount, non-numeric amount, negative amount, amount above the review limit, amount of 100,000 or more, number of missing optional fields (issue date, currency, supplier, payment account) and nesting depth. File size is shown but deliberately not used. The pipeline compiles these into a standardized feature matrix (`results/results.csv`).
 - **Model.** `RandomForestClassifier(n_estimators=100, max_features=None, min_samples_leaf=10, random_state=42)`, trained by the server at startup. A score above 50% is flagged `HIGH`.
@@ -94,7 +94,7 @@ flowchart LR
     LOG -. /api/overview, /api/audit .-> U
 ```
 
-A single check (`POST /api/analyze`), a batch (`POST /api/analyze/batch`) and a streamed batch (`POST /api/analyze/batch/stream`) call the same `analyze_document()`, so a file gets the same answer every way (tests compare them). On startup the server makes sure the synthetic batch exists, runs it through the same components (the batch pipeline writes `results.csv`, `powerbi_summary.csv` and audit entries) and trains the model on it. More detail: [docs/architecture.md](docs/architecture.md) and [docs/process-flows.md](docs/process-flows.md).
+A single check (`POST /api/analyze`), a batch (`POST /api/analyze/batch`) and a streamed batch (`POST /api/analyze/batch/stream`) call the same `analyze_document()`, so a file gets the same answer every way (tests compare them). On startup the server makes sure the synthetic batch exists, runs it through the same components (the batch pipeline writes `results.csv`, `powerbi_summary.csv` and audit entries) and trains the model on it. More detail: [docs/architecture.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/architecture.md) and [docs/process-flows.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/docs/process-flows.md).
 
 ## Tech stack
 
@@ -199,7 +199,7 @@ The dev server (`python -m src.api.server`) listens on `127.0.0.1:8000` with aut
 
 ## Evaluation
 
-The rules and the duplicate check are measured against files whose right answer is known by construction: each file is built from a specification, so what the system should say is decided before the code sees it. Everything is offline and deterministic (fixed seeds), and the tests in [`tests/test_evaluation.py`](tests/test_evaluation.py) fail CI if a result gets worse.
+The rules and the duplicate check are measured against files whose right answer is known by construction: each file is built from a specification, so what the system should say is decided before the code sees it. Everything is offline and deterministic (fixed seeds), and the tests in [`tests/test_evaluation.py`](https://github.com/vishnuatgit/SupplyTrace/blob/main/tests/test_evaluation.py) fail CI if a result gets worse.
 
 - Date: 2026-11-29
 - Command: `python -m scripts.evaluate` (prints these tables; about 10 seconds)
@@ -268,7 +268,7 @@ The suite covers XML parsing and safety (DTDs, entity expansion, depth, size lim
 
 ## Deploy on Render
 
-The repository includes a [Render Blueprint](render.yaml) for a free web service:
+The repository includes a [Render Blueprint](https://github.com/vishnuatgit/SupplyTrace/blob/main/render.yaml) for a free web service:
 
 1. Push the repository to GitHub.
 2. In the Render dashboard choose **New > Blueprint**, select the repository and apply `render.yaml`.
@@ -373,13 +373,13 @@ SupplyTrace/
 - Repeated elements, such as several invoice lines, collapse to the last one when flattened, and XML attributes are ignored.
 - The audit log is one shared file: every visitor sees the same log and dashboard, and on Render's free tier it resets on every restart or redeploy.
 - The model is retrained at every startup; there is no saved, versioned model.
-- No accounts or authentication. It is a demo, not a multi-user service: anyone who can reach it can check files, approve or reject reviews and edit vendor notes, and the names typed as "actor" are not verified. See [SECURITY.md](SECURITY.md) for what the demo does and does not protect and how to report a problem.
+- No accounts or authentication. It is a demo, not a multi-user service: anyone who can reach it can check files, approve or reject reviews and edit vendor notes, and the names typed as "actor" are not verified. See [SECURITY.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/SECURITY.md) for what the demo does and does not protect and how to report a problem.
 - Write requests are rate-limited per client address (30 a minute, 6 for batch checks) by an in-memory limiter, so the counts reset on restart and are not shared between instances. Behind a proxy the address comes from `X-Forwarded-For` only when `SUPPLYTRACE_TRUSTED_PROXIES` says how many proxies add to it (1 in `render.yaml`; 0, the default, ignores the header). I could not confirm from Render's documentation exactly what its proxy chain writes, so if all visitors share one limit, check that setting.
 - The evaluations use synthetic data with answers known by construction (see Evaluation), so they do not show how the rules or the duplicate check do on real invoices.
 
 ## Contributing
 
-Fixes and ideas are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the ground rules, the setup and the checks to run. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+Fixes and ideas are welcome: [CONTRIBUTING.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/CONTRIBUTING.md) has the ground rules, the setup and the checks to run. Report security problems privately, as [SECURITY.md](https://github.com/vishnuatgit/SupplyTrace/blob/main/SECURITY.md) says.
 
 ## Author
 
@@ -387,4 +387,4 @@ Built by Chandana Vishnu Jayanth · [Portfolio](https://vishnuatgit.github.io) �
 
 ## License
 
-[MIT](LICENSE) © 2026 Chandana Vishnu Jayanth
+[MIT](https://github.com/vishnuatgit/SupplyTrace/blob/main/LICENSE) © 2026 Chandana Vishnu Jayanth
