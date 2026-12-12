@@ -377,6 +377,10 @@ SupplyTrace/
 - Write requests are rate-limited per client address (30 a minute, 6 for batch checks) by an in-memory limiter, so the counts reset on restart and are not shared between instances. Behind a proxy the address comes from `X-Forwarded-For` only when `SUPPLYTRACE_TRUSTED_PROXIES` says how many proxies add to it (1 in `render.yaml`; 0, the default, ignores the header). I could not confirm from Render's documentation exactly what its proxy chain writes, so if all visitors share one limit, check that setting.
 - The evaluations use synthetic data with answers known by construction (see Evaluation), so they do not show how the rules or the duplicate check do on real invoices.
 
+## Contributing
+
+Fixes and ideas are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the ground rules, the setup and the checks to run. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
 ## Author
 
 Built by Chandana Vishnu Jayanth · [Portfolio](https://vishnuatgit.github.io) · [Case study](https://vishnuatgit.github.io/projects/supplytrace.html) ([PDF](https://vishnuatgit.github.io/pdf/supplytrace-case-study.pdf))
