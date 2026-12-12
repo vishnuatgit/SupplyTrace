@@ -14,8 +14,8 @@ Does:
 
 - XML is parsed with `defusedxml`: DTDs, entity expansion and external entities are refused, nesting is limited to 100 levels, and uploads are capped at 1 MB (20 files in a batch). Uploads are analysed in memory and never written to disk.
 - The write endpoints are rate-limited per client address (30 requests a minute, 6 for batch checks), in memory.
-- The pages carry a strict Content-Security-Policy (including `frame-ancestors 'none'`), `X-Content-Type-Options` and `Referrer-Policy`, and `Strict-Transport-Security` over HTTPS.
-- The Docker image runs as a non-root user, the runtime dependencies are pinned, CI runs `pip-audit` on them, and Dependabot proposes updates weekly.
+- Every response carries a strict Content-Security-Policy (including `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options: DENY`, a restrictive `Permissions-Policy`, and same-origin opener and resource policies (only the health check at `/healthz` can be loaded by other sites), and `Strict-Transport-Security` over HTTPS.
+- The Docker image runs as a non-root user, its base image is pinned by digest, every dependency is locked by hash, GitHub Actions are pinned to commit SHAs, CI runs `pip-audit`, and Dependabot proposes updates weekly. CodeQL, dependency review and OpenSSF Scorecard run on the repository.
 
 Does not:
 

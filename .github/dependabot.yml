@@ -8,10 +8,11 @@ updates:
       python-dependencies:
         patterns: ["*"]
     ignore:
-      # numpy 2.5 needs Python 3.12; the app, the Dockerfile and CI run on 3.11.
-      # Remove this when the project moves to Python 3.12.
+      # These need Python 3.12; the app, the Dockerfile and CI also run on 3.11.
       - dependency-name: "numpy"
         versions: [">=2.5"]
+      - dependency-name: "scikit-learn"
+        versions: [">=1.10"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
@@ -20,3 +21,7 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # Only refresh the pinned 3.11-slim digest; moving Python versions is a deliberate change.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
