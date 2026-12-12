@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.api import server
+from src.api.security import DOCS_CSP
 
 NS = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
 
@@ -490,8 +491,7 @@ def test_frontend_is_served_with_security_headers(client):
     assert "script-src 'self'" in policy and "frame-ancestors 'none'" in policy
     assert res.headers["x-content-type-options"] == "nosniff"
     # The interactive API docs need inline script, so they get a looser policy of their own.
-    docs = client.get("/docs").headers["content-security-policy"]
-    assert "https://cdn.jsdelivr.net" in docs and "frame-ancestors 'none'" in docs
+    assert client.get("/docs").headers["content-security-policy"] == DOCS_CSP
     assert "'unsafe-inline'" not in policy
 
 
