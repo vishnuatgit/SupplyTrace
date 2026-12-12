@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "supplytrace"
-version = "0.1.0"
+version = "0.1.1"
 description = "Validate supplier XML invoices offline: deterministic rules with line numbers, duplicate detection and an experimental risk score."
 readme = "README.md"
 requires-python = ">=3.11"
