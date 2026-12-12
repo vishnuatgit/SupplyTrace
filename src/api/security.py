@@ -28,6 +28,28 @@ WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 MAX_TRACKED_CLIENTS = 10_000  # bounds memory when many addresses show up
 
 HSTS = "max-age=31536000; includeSubDomains"
+# The health check says only that the app is up, so other sites (the portfolio) may ping it.
+OPEN_TO_OTHER_SITES = ("/healthz",)
+
+# Pages set their own policy (server.py). JSON never needs to load anything, so it gets none.
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+# FastAPI's /docs and /redoc load their UI from jsDelivr and start it with an inline script.
+CDN = "https://cdn.jsdelivr.net"
+DOCS_CSP = "; ".join(
+    [
+        "default-src 'self'",
+        f"script-src 'self' 'unsafe-inline' {CDN}",
+        f"style-src 'self' 'unsafe-inline' {CDN} https://fonts.googleapis.com",
+        "font-src https://fonts.gstatic.com",
+        "img-src 'self' data: https://fastapi.tiangolo.com https://cdn.redoc.ly",
+        "worker-src blob:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+    ]
+)
+DOCS_PATHS = ("/docs", "/redoc")
 
 
 def client_address(scope, trusted_proxies: int = 0) -> str:
@@ -123,10 +145,10 @@ class RateLimitMiddleware:
 
 class SecurityHeadersMiddleware:
     """
-    Strict-Transport-Security on HTTPS requests (directly, or via X-Forwarded-Proto),
+    The browser security headers on every response, unless the route set its own;
+    Strict-Transport-Security on HTTPS requests (directly, or via X-Forwarded-Proto);
     and on API responses `Cache-Control: no-store` (they hold per-visitor data, and a
-    shared cache must never serve one visitor's result or review to another) and
-    `X-Content-Type-Options: nosniff`.
+    shared cache must never serve one visitor's result or review to another).
     """
 
     def __init__(self, app):
@@ -140,19 +162,31 @@ class SecurityHeadersMiddleware:
         forwarded = headers.get(b"x-forwarded-proto", b"").decode("latin-1").split(",")[0]
         secure = scope.get("scheme") == "https" or forwarded.strip().lower() == "https"
 
-        is_api = scope["path"].startswith("/api/")
+        path = scope["path"]
+        extra = {
+            b"content-security-policy": (DOCS_CSP if path in DOCS_PATHS else API_CSP).encode(),
+            b"x-content-type-options": b"nosniff",
+            b"x-frame-options": b"DENY",
+            b"referrer-policy": b"strict-origin-when-cross-origin",
+            b"permissions-policy": b"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            b"cross-origin-opener-policy": b"same-origin",
+            b"cross-origin-resource-policy": (
+                b"cross-origin" if path in OPEN_TO_OTHER_SITES else b"same-origin"
+            ),
+            b"x-permitted-cross-domain-policies": b"none",
+        }
+        if secure:
+            extra[b"strict-transport-security"] = HSTS.encode()
+        if path.startswith("/api/"):
+            extra[b"cache-control"] = b"no-store"
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                response_headers = message.setdefault("headers", [])
-                if secure:
-                    response_headers.append((b"strict-transport-security", HSTS.encode()))
-                if is_api:
-                    present = {name.lower() for name, _ in response_headers}
-                    if b"cache-control" not in present:
-                        response_headers.append((b"cache-control", b"no-store"))
-                    if b"x-content-type-options" not in present:
-                        response_headers.append((b"x-content-type-options", b"nosniff"))
+                response_headers = list(message.get("headers", []))
+                present = {name.lower() for name, _ in response_headers}
+                message["headers"] = response_headers + [
+                    (name, value) for name, value in extra.items() if name not in present
+                ]
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

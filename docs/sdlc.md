@@ -25,7 +25,7 @@ SupplyTrace checks supplier XML invoices with deterministic rules, points each r
 
 ## 4. Testing
 
-Counts come from `pytest --collect-only` in the project's `.venv`: 317 tests in 22 files. Levels are assigned by file name and topic.
+Counts come from `pytest --collect-only` in the project's `.venv`: 324 tests in 22 files. Levels are assigned by file name and topic.
 
 | Level | What it covers | Where | Count |
 |:--|:--|:--|--:|
@@ -33,7 +33,7 @@ Counts come from `pytest --collect-only` in the project's `.venv`: 317 tests in 
 | API / integration | Endpoints via `TestClient`, analysis function, dashboard and overview, duplicate detection, review workflow, vendor directory | `test_api` 42, `test_api_demo` 19, `test_analysis` 15, `test_overview` 5, `test_dashboard` 1, `test_duplicates` 24, `test_reviews` 32, `test_vendors` 13 | 151 |
 | End-to-end pipeline | Synthetic data through the batch pipeline | `test_pipeline` | 7 |
 | Evaluation gates | Precision and recall of the rules and duplicate flags on constructed corpora, and the model holdout floor | `test_evaluation` | 14 |
-| Security | Rate limits, client address handling, HSTS and CSP; hardening against XXE, oversized amounts, bad text encodings, invisible-Unicode duplicates and control characters in names | `test_security` 15, `test_hardening` 25 | 40 |
+| Security | Rate limits, client address handling, HSTS and CSP; hardening against XXE, oversized amounts, bad text encodings, invisible-Unicode duplicates and control characters in names | `test_security` 22, `test_hardening` 25 | 47 |
 | Command line | The `supplytrace validate` command: exit codes, the failing rule and line, review handling, JSON output, quiet mode, batch duplicates | `test_cli` | 27 |
 | Benchmark | The throughput benchmark returns sane fields | `test_benchmark` | 1 |
 | CI | Ruff check and format check (Python 3.12); pytest on Python 3.11 and 3.12; `pip-audit`; Docker build and container smoke test | [ci.yml](../.github/workflows/ci.yml) | 5 jobs |

@@ -188,6 +188,26 @@ def test_hsts_is_also_sent_with_a_429(client):
     assert res.status_code == 429 and "strict-transport-security" in res.headers
 
 
+@pytest.mark.parametrize("path", ["/", "/app.js", "/docs", "/healthz", "/api/samples", "/nope"])
+def test_every_response_has_the_security_headers(client, path):
+    headers = client.get(path).headers
+    assert "frame-ancestors 'none'" in headers["content-security-policy"]
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert headers["cross-origin-opener-policy"] == "same-origin"
+    assert "camera=()" in headers["permissions-policy"]
+    public = "cross-origin" if path == "/healthz" else "same-origin"
+    assert headers["cross-origin-resource-policy"] == public
+    # Sent once each: a doubled policy would be combined by the browser.
+    assert len(headers.get_list("content-security-policy")) == 1
+
+
+def test_json_may_not_load_anything(client):
+    for path in ("/api/samples", "/healthz", "/openapi.json"):
+        assert client.get(path).headers["content-security-policy"].startswith("default-src 'none'")
+
+
 def test_csp_forbids_framing(client):
     csp = client.get("/").headers["content-security-policy"]
     assert "frame-ancestors 'none'" in csp

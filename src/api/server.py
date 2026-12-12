@@ -888,7 +888,7 @@ CONTENT_SECURITY_POLICY = "; ".join(
 class FrontendFiles(StaticFiles):
     """Static files that browsers revalidate on every load (a cheap 304), so a
     new deploy never runs against a stale, cached script. They carry a strict
-    Content-Security-Policy; the API docs at /docs are not affected."""
+    Content-Security-Policy (other responses get theirs in security.py)."""
 
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)

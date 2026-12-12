@@ -4,6 +4,14 @@ All notable changes to SupplyTrace are documented in this file.
 
 ## [Unreleased]
 
+### Security
+- **Security headers on every response**, not only the pages: a Content-Security-Policy (JSON may load nothing at all, and `/docs` has its own), `X-Frame-Options`, `Permissions-Policy`, and same-origin opener and resource policies. `/healthz` stays loadable from other sites.
+- **Hash-locked dependencies:** `requirements.in` lists the packages and `requirements.txt` locks every one, including indirect ones, by hash. The Docker base image is pinned by digest.
+- CI actions are pinned to commit SHAs; dependency review and OpenSSF Scorecard run on the repository.
+
+### Changed
+- Dependency updates: fastapi 0.168.0, uvicorn 0.56.0, sqlalchemy 2.1.10, pandas 3.1.2; httpx 0.29.0 and ruff 0.17.7 (dev).
+
 ## [0.1.0]
 
 ### Added

@@ -489,8 +489,10 @@ def test_frontend_is_served_with_security_headers(client):
     policy = res.headers["content-security-policy"]
     assert "script-src 'self'" in policy and "frame-ancestors 'none'" in policy
     assert res.headers["x-content-type-options"] == "nosniff"
-    # The interactive API docs load their own scripts and are left alone.
-    assert "content-security-policy" not in client.get("/docs").headers
+    # The interactive API docs need inline script, so they get a looser policy of their own.
+    docs = client.get("/docs").headers["content-security-policy"]
+    assert "https://cdn.jsdelivr.net" in docs and "frame-ancestors 'none'" in docs
+    assert "'unsafe-inline'" not in policy
 
 
 def test_api_routes_are_grouped_in_the_docs(client):
